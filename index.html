@@ -128,6 +128,13 @@ const $ = s=>document.querySelector(s), esc = s=>String(s==null?"":s).replace(/[
 const jget=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}, jset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const raw = k=>{ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : ""; }catch(e){ return localStorage.getItem(k)||""; } };
 let cur = jget("cc:site","overview"), mode = jget("cc:mode","visitor"), device = jget("cc:device","computer"), pageIx = 0;
+/* links from a site's own Admin button: ?site=iepgoalbank&mode=admin&open=igbAdmin */
+let openOnce = "";
+(()=>{ const q = new URLSearchParams(location.search); const k = q.get("site");
+  if(k){ cur = k; jset("cc:site",k); }
+  const m = q.get("mode"); if(m && ["visitor","admin","edit","moderate"].includes(m)){ mode = m; jset("cc:mode",m); }
+  openOnce = q.get("open") || "";
+  if(k||m||openOnce) history.replaceState(null,"",location.pathname); })();
 let STATUS = JSON.parse(JSON.stringify(window.CC_STATUS || {}));
 function token(){ return raw("cc:ghToken") || raw("igb:ghToken") || raw("td:ghToken") || raw("etr:ghToken"); }
 const site = ()=>SITES.find(s=>s.k===cur) || SITES[0];
@@ -180,7 +187,7 @@ function drawStage(){
     <div class="frame ${device}"><iframe id="siteFrame" title="${esc(s.name)}" src="${esc(url)}"></iframe></div>`;
   $("#openNew").href = url.replace(/[?&]v=[^&]+/,"");
   const fr = $("#siteFrame");
-  fr.onload = ()=>{ if(mode==="edit") setTimeout(()=>runEdit(s.edits[0] && s.edits[0][1]), 700); };
+  fr.onload = ()=>{ if(openOnce){ const k = openOnce; openOnce = ""; setTimeout(()=>runEdit(k), 700); } else if(mode==="edit") setTimeout(()=>runEdit(s.edits[0] && s.edits[0][1]), 700); };
   $(".stage").onclick = e=>{ const b = e.target.closest("[data-edit]"); if(b) runEdit(b.dataset.edit); };
 }
 function runEdit(kind){
@@ -188,7 +195,7 @@ function runEdit(kind){
   try{
     if(kind==="pe"){ if(w.PageEditor && w.PageEditor.setOn){ w.PageEditor.setOn(true); } else note("This page's editor isn't ready yet, or this device isn't set up as an admin for it (for example, the site's PIN). Use the Edit button on the site."); }
     if(kind==="igbGoals" && w.setEditMode) w.setEditMode(true);
-    if(kind==="igbAdmin" && w.document.getElementById("adminToggle")) w.document.getElementById("adminToggle").click();
+    if(kind==="igbAdmin"){ if(w.openAdmin) w.openAdmin(true); else if(w.document.getElementById("adminToggle")) w.document.getElementById("adminToggle").click(); }
     if(kind==="ychDesign" && w.YCH_EDIT) (w.YCH_EDIT.isAdmin() ? w.YCH_EDIT.design() : w.YCH_EDIT.askPin(()=>w.YCH_EDIT.design()));
     if(kind==="ychSettings" && w.YCH_EDIT) (w.YCH_EDIT.isAdmin() ? w.YCH_EDIT.settings() : w.YCH_EDIT.askPin(()=>w.YCH_EDIT.settings()));
   }catch(err){ note("Couldn't open the editor in the frame: "+err.message); }
